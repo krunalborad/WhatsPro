@@ -1,0 +1,153 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Business {
+  id              String   @id @default(cuid())
+  name            String
+  plan            String   @default("FREE")
+  waNumber        String?
+  waPhoneNumberId String?
+  waAccessToken   String?
+  knowledge       String   @default("")
+  monthlyGoal     Int      @default(2000)
+  createdAt       DateTime @default(now())
+  users           User[]
+  contacts        Contact[]
+  conversations   Conversation[]
+  automations     Automation[]
+  templates       Template[]
+  campaigns       Campaign[]
+  appointments    Appointment[]
+  orders          Order[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model Contact {
+  id            String   @id @default(cuid())
+  businessId    String
+  business      Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name          String
+  phone         String
+  tags          String[]
+  optedIn       Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  conversations Conversation[]
+  appointments  Appointment[]
+  orders        Order[]
+
+  @@unique([businessId, phone])
+}
+
+model Conversation {
+  id              String   @id @default(cuid())
+  businessId      String
+  business        Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  contactId       String
+  contact         Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  status          String   @default("OPEN")
+  handover        Boolean  @default(false)
+  starred         Boolean  @default(false)
+  unread          Int      @default(0)
+  lastMessageAt   DateTime @default(now())
+  lastMessageText String   @default("")
+  messages        Message[]
+
+  @@index([businessId, lastMessageAt])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  businessId     String
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  direction      String // IN | OUT
+  type           String       @default("TEXT") // TEXT | IMAGE | DOCUMENT | OTHER
+  body           String
+  automated      Boolean      @default(false)
+  status         String       @default("SENT") // QUEUED | SENT | DELIVERED | READ | FAILED
+  waMessageId    String?
+  responseMs     Int?
+  campaignId     String?
+  createdAt      DateTime     @default(now())
+
+  @@index([businessId, createdAt])
+  @@index([conversationId, createdAt])
+  @@index([waMessageId])
+}
+
+model Automation {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name       String
+  trigger    String   @default("KEYWORD") // KEYWORD | FIRST_MESSAGE
+  keywords   String[]
+  reply      String
+  active     Boolean  @default(true)
+  hits       Int      @default(0)
+  createdAt  DateTime @default(now())
+}
+
+model Template {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name       String
+  category   String   @default("UTILITY")
+  body       String
+  createdAt  DateTime @default(now())
+}
+
+model Campaign {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name       String
+  body       String
+  tag        String?
+  status     String   @default("DRAFT") // DRAFT | QUEUED | SENDING | DONE
+  total      Int      @default(0)
+  sent       Int      @default(0)
+  failed     Int      @default(0)
+  createdAt  DateTime @default(now())
+}
+
+model Appointment {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  contactId  String
+  contact    Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  service    String   @default("")
+  startsAt   DateTime
+  status     String   @default("BOOKED")
+  createdAt  DateTime @default(now())
+}
+
+model Order {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  contactId  String?
+  contact    Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  code       String
+  status     String   @default("PROCESSING")
+  total      Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@unique([businessId, code])
+}
